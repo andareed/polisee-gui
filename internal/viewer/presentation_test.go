@@ -6,6 +6,29 @@ import (
 	"github.com/andareed/polisee-lib"
 )
 
+func TestMissingActionDefinitionReachesDocumentAndActionView(t *testing.T) {
+	service := New()
+	doc, err := service.LoadXML("incomplete.xml", `<RULES><RULE ID="r"><ACTION DISABLED="false" ID="synthetic-reference"/><ACTION NAME="SYNTHETIC_ACTION"/></RULE></RULES>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Diagnostics) != 1 || doc.Diagnostics[0].Code != "missing-action-definition" || doc.Diagnostics[0].RuleID != "r" {
+		t.Fatalf("load warning unavailable: %+v", doc.Diagnostics)
+	}
+	detail, err := service.GetRule("r")
+	if err != nil {
+		t.Fatal(err)
+	}
+	missing, named := detail.View.Actions[0], detail.View.Actions[1]
+	if !missing.DefinitionUnavailable || missing.Disabled || len(missing.Identifiers) != 1 || missing.Identifiers[0].Value != "synthetic-reference" || named.DefinitionUnavailable {
+		t.Fatalf("incomplete action was not distinguished: %+v", detail.View.Actions)
+	}
+	doc, err = service.LoadXML("complete.xml", `<RULES><RULE ID="r"><ACTION NAME="SYNTHETIC_ACTION"/></RULE></RULES>`)
+	if err != nil || len(doc.Diagnostics) != 0 {
+		t.Fatalf("replacement retained warnings: %+v, %v", doc.Diagnostics, err)
+	}
+}
+
 func TestActionPresentationKeepsIdentifiersWithTheirValues(t *testing.T) {
 	service := New()
 	_, err := service.LoadXML("presentation.xml", `<POLICY_FOLDER ID="f"><RULE ID="r" ENABLED="false">

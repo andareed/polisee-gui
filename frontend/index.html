@@ -19,6 +19,12 @@
     <div class="document-bar"><div class="file-label"><span id="document-name">Loading policies…</span></div><div id="document-counts"></div></div>
     <div class="preferences-bar"><label><input id="remember-policy" type="checkbox" disabled> Reopen this policy on startup</label><span id="remember-status">Available after opening a native policy file.</span><span id="build-info">Development build</span></div>
     <aside id="update-banner" class="update-banner" role="status" hidden><span id="update-message"></span><button id="update-release" class="quiet small">View release</button><button id="update-dismiss" class="quiet small">Not now</button></aside>
+    <aside id="incomplete-export" class="incomplete-export" role="alert" hidden>
+      <strong>Incomplete export — action definitions unavailable</strong>
+      <p id="incomplete-summary"></p>
+      <p>Affected action behavior cannot be determined. Check that the tech-support bundle contains the action definitions, or obtain a complete policy export.</p>
+      <details><summary>Show affected rules and action references</summary><ul id="incomplete-rules"></ul></details>
+    </aside>
     <main class="workspace">
       <aside class="sidebar" aria-label="Policy navigation">
         <div class="sidebar-title"><h2>Policy tree</h2><span id="tree-count" class="count"></span><button id="expand-all" class="icon-button" title="Expand all folders" aria-label="Expand all folders">⊞</button><button id="collapse-all" class="icon-button" title="Collapse all folders" aria-label="Collapse all folders">⊟</button></div>

@@ -47,6 +47,30 @@ function error(cause) {
 function activeFilters() { return Object.values(state.query).some(value => String(value).trim()); }
 function titleCase(value) { return value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, c => c.toUpperCase()); }
 
+function renderExportWarning() {
+  const notes = (state.document?.diagnostics || []).filter(note => note.code === "missing-action-definition");
+  $("incomplete-export").hidden = notes.length === 0;
+  $("incomplete-export").querySelector("details").open = false;
+  const rules = new Set(notes.map(note => note.ruleId));
+  const policies = new Set([...rules].map(id => {
+    let node = state.byKey.get(`rule:${id}`);
+    while (node?.kind === "subpolicy") node = state.byKey.get(node.parent);
+    return node?.key || id;
+  }));
+  $("incomplete-summary").textContent = `${notes.length} action definition${notes.length === 1 ? " is" : "s are"} missing across ${policies.size} polic${policies.size === 1 ? "y" : "ies"} (${rules.size} affected rule${rules.size === 1 ? "" : "s"}).`;
+  $("incomplete-rules").replaceChildren(...notes.map(note => {
+    const row = element("li");
+    const node = state.byKey.get(`rule:${note.ruleId}`);
+    row.append(button(`${node?.name || "Unnamed rule"} · ID ${note.ruleId}`, "text-button", async () => {
+      await clearSearch();
+      revealAncestors(`rule:${note.ruleId}`);
+      renderTree();
+      await selectNode(`rule:${note.ruleId}`, true);
+    }), element("span", "", note.message));
+    return row;
+  }));
+}
+
 async function installDocument(payload) {
   const result = payload.document || payload;
   if (state.document && result.generation < state.document.generation) return;
@@ -72,6 +96,7 @@ async function installDocument(payload) {
   $("document-counts").textContent = `${result.folderCount} folders  ·  ${result.policyCount} policies  ·  ${result.ruleCount} rules`;
   $("source-status").textContent = result.diagnostics?.length ? `${result.diagnostics.length} export note${result.diagnostics.length === 1 ? "" : "s"}` : "Local policy definitions";
   $("error-banner").hidden = true;
+  renderExportWarning();
   for (const [id, values] of [["property-options", result.properties], ["action-options", result.actions], ["value-options", result.actionValues]]) {
     $(id).replaceChildren(...(values || []).map(value => { const option = element("option"); option.value = value; return option; }));
   }
@@ -80,7 +105,7 @@ async function installDocument(payload) {
   renderTree();
   if (result.initialId) { revealAncestors(`rule:${result.initialId}`); await selectNode(`rule:${result.initialId}`); }
   else renderEmpty("This export contains folders but no policy rules.");
-  status("Policy definitions loaded");
+  status($("incomplete-export").hidden ? "Policy definitions loaded" : "Incomplete export loaded — action definitions unavailable");
   if (payload.warning) error(payload.warning);
   if ($("details").querySelector(".rule-header")) bridge.ready(async () => installDocument(await bridge.demo()));
 }
@@ -462,10 +487,11 @@ function exportedFields(node, omitted = []) {
 function actionBlock(action, raw) {
   const block = element("div", "action-block");
   const heading = element("div", "action-heading");
-  heading.append(element("h3", "action-title", action.label || "Unnamed action"));
+  heading.append(element("h3", "action-title", action.definitionUnavailable ? "Action definition unavailable" : action.label || "Unnamed action"));
   heading.append(metadata(action.label || "Unnamed action", { name: "ACTION", attributes: raw?.attributes, children: raw?.extensions }, { compact: true }));
   heading.append(element("span", `badge ${action.disabled ? "disabled" : "enabled"}`, action.disabled ? "Disabled" : "Enabled"));
   const content = element("div", "action-content");
+  if (action.definitionUnavailable) content.append(element("div", "external-notice", "The export does not identify this action. Its behavior cannot be determined."));
   const parameters = element("dl", "action-parameters detail-fields");
   for (const parameter of action.parameters || []) {
     const value = element("span", "action-value");
@@ -613,7 +639,7 @@ function renderFolder(node) {
 }
 function renderEmpty(message) { $("export-policy").disabled = true; segmentBrowser.unmount(); latestDetail = null; state.detailRequest++; $("breadcrumb").replaceChildren(); $("details").replaceChildren(element("div", "empty-detail", message)); }
 async function copyID(id) { try { await bridge.copy(id); status("Policy ID copied"); } catch (cause) { error(cause); } }
-function clearSearch() { groupChoice = null; groupPicker.close(); for (const id of Object.values(fields)) $(id).value = ""; populateActionValues(); clearTimeout(searchTimer); refreshSearch(false); }
+function clearSearch() { groupChoice = null; groupPicker.close(); for (const id of Object.values(fields)) $(id).value = ""; populateActionValues(); clearTimeout(searchTimer); return refreshSearch(false); }
 function jumpResult(delta) {
   if (!state.matches.length) return;
   const current = state.byKey.get(state.selectedKey)?.id;

@@ -10,11 +10,12 @@ import (
 // ActionView supplies display text without changing the library's raw action.
 // Diagnostics and searches continue to use Rule.Actions, including empty values.
 type ActionView struct {
-	Label       string              `json:"label"`
-	Disabled    bool                `json:"disabled"`
-	Parameters  []ParameterView     `json:"parameters"`
-	Identifiers []polisee.Attribute `json:"identifiers,omitempty"`
-	Schedules   []polisee.Element   `json:"schedules"`
+	Label                 string              `json:"label"`
+	DefinitionUnavailable bool                `json:"definitionUnavailable"`
+	Disabled              bool                `json:"disabled"`
+	Parameters            []ParameterView     `json:"parameters"`
+	Identifiers           []polisee.Attribute `json:"identifiers,omitempty"`
+	Schedules             []polisee.Element   `json:"schedules"`
 }
 
 type ParameterView struct {
@@ -29,6 +30,7 @@ type ParameterView struct {
 
 func actionView(action polisee.Action) ActionView {
 	view := ActionView{Label: displayLabel(action.Name), Disabled: action.Disabled, Schedules: action.Schedules}
+	view.DefinitionUnavailable = action.DefinitionUnavailable()
 	for _, attribute := range action.Attributes {
 		if identifierName(attribute.Name) {
 			view.Identifiers = append(view.Identifiers, attribute)

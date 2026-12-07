@@ -39,7 +39,7 @@ Single-policy exports can be reopened in Polisee. Native startup reopening is op
 using **Reopen this policy on startup**. The application
 accepts UTF-8 exports up to 64 MiB.
 
-The module pins `github.com/andareed/polisee-lib v0.2.0` and uses a local
+The module pins `github.com/andareed/polisee-lib v0.3.0` and uses a local
 `replace` to build against the adjacent library checkout. You need access to
 that private source for development. Downloadable releases include the compiled
 engine and do not need a library checkout. Dependencies are pinned in
@@ -102,6 +102,11 @@ leave the currently displayed document intact and show an error.
   retains its layout, with muted technical fields alongside each condition.
   Attributes appears at the bottom with every exported rule attribute and value,
   including empty values, and stays visible when diagnostics are hidden.
+- Exports containing actions with no name show a prominent **Incomplete export**
+  warning as soon as they load. It stays visible while browsing, counts missing
+  definitions and affected policies, and lists action references with links to
+  the affected rules. The action rows also show that their behavior is unavailable,
+  independently of the Diagnostics toggle. A complete replacement clears the warning.
 - Large segment collections use an eight-row overview with name/ID search and
   paging. Selecting a segment opens a side inspector containing a 25-row range
   page, literal address/ID/value search, result/total counts and visible IDs.

@@ -40,11 +40,31 @@ export async function verifyWorkflow(restoreDemo) {
     await until(() => $("details").querySelector("h2")?.textContent === name, `Could not inspect ${name}`);
   }
   function pageButton(host, label) { return [...host.querySelectorAll("button")].find(node => node.getAttribute("aria-label") === label); }
+  await importXML(`<RULES><RULE ID="incomplete" NAME="First incomplete policy">
+    <ACTION ID="missing-first" DISABLED="false"/><ACTION NAME="VALID_PARAMETERLESS_ACTION"/>
+    <RULE_CHAIN><INNER_RULE ID="incomplete-child" NAME="Incomplete child"><ACTION ID="missing-child" DISABLED="true"/></INNER_RULE></RULE_CHAIN>
+    </RULE><RULE ID="other-incomplete" NAME="Other incomplete policy"><ACTION ID="missing-other"/></RULE></RULES>`, "First incomplete policy");
+  const warning = $("incomplete-export");
+  assert(!warning.hidden && warning.getAttribute("role") === "alert", "Incomplete export is not announced on load");
+  assert($("incomplete-summary").textContent.includes("3 action definitions are missing across 2 policies (3 affected rules)"), "Incomplete export counts are wrong");
+  assert($("incomplete-rules").querySelectorAll("li").length === 3 && warning.textContent.includes("missing-child"), "Missing action references are absent from the load warning");
+  assert($("details").querySelector(".action-title")?.textContent === "Action definition unavailable", "Incomplete action looks usable");
+  $("diagnostics-toggle").click();
+  assert(!warning.hidden && $("details").textContent.includes("Its behavior cannot be determined"), "Missing action warning depends on contextual diagnostics");
+  $("diagnostics-toggle").click();
+  input($("text-search"), "VALID_PARAMETERLESS_ACTION");
+  await until(() => $("search-status").textContent === "1 matching rule", "Could not filter incomplete export");
+  assert(!warning.hidden, "Filtering hides incomplete export warning");
+  warning.querySelector("details").open = true;
+  [...$("incomplete-rules").querySelectorAll("button")].find(node => node.textContent.includes("incomplete-child")).click();
+  await until(() => $("details").querySelector("h2")?.textContent === "Incomplete child" && $("search-status").textContent === "All policies", "Warning link cannot reveal a filtered subrule");
+  assert(!warning.hidden && $("details").textContent.includes("missing-child"), "Browsing loses the incomplete action warning or ID");
   await importXML(`<POLICY_FOLDER ID="ordering" NAME="Ordering examples"><POLICIES>
     <POLICY><RULE ID="second" NAME="1.1.02 Device discovery"><RULE_CHAIN><INNER_RULE ID="z" NAME="Z step"/><INNER_RULE ID="a" NAME="A step"/></RULE_CHAIN></RULE></POLICY>
     <POLICY><RULE ID="tenth" NAME="1.1.10 Extended discovery"/></POLICY>
     <POLICY><RULE ID="first" NAME="1.1.01 Network discovery"/></POLICY>
   </POLICIES></POLICY_FOLDER>`, "1.1.02 Device discovery");
+  assert(warning.hidden && !$("incomplete-rules").children.length, "A complete replacement retains the incomplete export warning");
   assert(!$("export-policy").disabled, "Main policy export action is disabled");
   const originalExport = bridge.exportPolicy;
   const calls = [];
